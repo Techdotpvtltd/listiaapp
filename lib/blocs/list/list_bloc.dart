@@ -5,6 +5,7 @@
 // Date:        22-04-24 17:12:38 -- Monday
 // Description:
 
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../exceptions/app_exceptions.dart';
@@ -30,9 +31,22 @@ class ListBloc extends Bloc<ListEvent, ListState> {
       (event, emit) async {
         try {
           emit(ListStateFetching());
-          await ListRepo().fetchLists();
+          // await ListRepo().fetchLists();
+          await ListRepo().fetchLiveLists(
+            onAllDataGet: () {
+              emit(ListStateFetched());
+            },
+            onData: () {
+              emit(ListStateFetched());
+            },
+            onError: (p0) {
+              debugPrint(p0.message.toString());
+              emit(ListStateFetchFailure(exception: p0));
+            },
+          );
           emit(ListStateFetched());
         } on AppException catch (e) {
+          debugPrint(e.message.toString());
           emit(ListStateFetchFailure(exception: e));
         }
       },

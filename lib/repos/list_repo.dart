@@ -6,14 +6,15 @@
 // Description:
 
 import 'package:flutter/widgets.dart';
+import 'package:listi_shop/services/web_services/reference_model.dart';
 
 import '../exceptions/app_exceptions.dart';
 import '../exceptions/exception_parsing.dart';
 import '../models/list_model.dart';
 import '../models/user_model.dart';
+import '../services/web_services/firestore_services.dart';
+import '../services/web_services/query_model.dart';
 import '../utils/constants/firebase_collections.dart';
-import '../web_services/firestore_services.dart';
-import '../web_services/query_model.dart';
 import 'item_repo.dart';
 import 'user_repo.dart';
 import 'validations/data_validations.dart';
@@ -55,7 +56,15 @@ class ListRepo {
           createdBy: user.uid,
           title: title,
           isCompleted: false,
-          sharedUsers: [user.uid],
+          sharedUsers: [
+            UserInfoModel(
+                uid: user.uid,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar,
+                phoneNumber: user.phoneNumber),
+          ],
+          sharedUserIds: [user.uid],
           referBy: referBy,
           referListId: referListId,
           createdAt: DateTime.now());
@@ -64,7 +73,7 @@ class ListRepo {
               path: FIREBASE_COLLECTION_LISTS,
               data: uploadingList.toMap(),
               docIdFiled: 'id');
-      _lists.insert(0, ListModel.fromMap(mapped));
+
       return mapped['id'];
     } catch (e) {
       throw throwAppException(e: e);
@@ -121,12 +130,12 @@ class ListRepo {
     required List<String> itemsIds,
   }) async {
     try {
-      await FirestoreService().delete(
+      await FirestoreService().deleteOld(
         collection: FIREBASE_COLLECTION_LISTS,
         docId: id,
       );
       for (final String itemId in itemsIds) {
-        await FirestoreService().delete(
+        await FirestoreService().deleteOld(
           collection: FIREBASE_COLLECTION_ITEMS,
           docId: itemId,
         );
@@ -147,7 +156,7 @@ class ListRepo {
         collection: FIREBASE_COLLECTION_LISTS,
         queries: [
           QueryModel(
-              field: "sharedUsers",
+              field: "sharedUserIds",
               value: [user.uid],
               type: QueryType.arrayContainsAny),
           QueryModel(field: 'createdAt', value: true, type: QueryType.orderBy),
@@ -172,24 +181,39 @@ class ListRepo {
       onError: (e) {
         onError(throwAppException(e: e));
       },
-      onData: (Map<String, dynamic> data) {
-        final ListModel model = ListModel.fromMap(data);
+      onAdded: (p0) {
+        final ListModel model = ListModel.fromMap(p0);
         final int index =
             _lists.indexWhere((element) => element.id == model.id);
-
-        if (index > -1) {
-          _lists[index] = model;
-        } else {
+        if (index < 0) {
           _lists.add(model);
         }
+        onData();
+      },
+      onUpdated: (p0) {
+        final ListModel model = ListModel.fromMap(p0);
+        final int index =
+            _lists.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _lists[index] = model;
+        }
 
+        onData();
+      },
+      onRemoved: (p0) {
+        final ListModel model = ListModel.fromMap(p0);
+        final int index =
+            _lists.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _lists.removeAt(index);
+        }
         onData();
       },
       onAllDataGet: onAllDataGet,
       onCompleted: (listener) {},
       queries: [
         QueryModel(
-            field: "sharedUsers",
+            field: "sharedUserIds",
             value: [user.uid],
             type: QueryType.arrayContainsAny),
         QueryModel(field: 'createdAt', value: true, type: QueryType.orderBy),
@@ -208,14 +232,31 @@ class ListRepo {
       onError: (e) {
         onError(throwAppException(e: e));
       },
-      onData: (Map<String, dynamic> data) {
-        final ListModel model = ListModel.fromMap(data);
+      onAdded: (p0) {
+        final ListModel model = ListModel.fromMap(p0);
+        final int index =
+            _adminLists.indexWhere((element) => element.id == model.id);
+        if (index < 0) {
+          _adminLists.add(model);
+        }
+        onData();
+      },
+      onUpdated: (p0) {
+        final ListModel model = ListModel.fromMap(p0);
         final int index =
             _adminLists.indexWhere((element) => element.id == model.id);
         if (index > -1) {
           _adminLists[index] = model;
-        } else {
-          _adminLists.add(model);
+        }
+
+        onData();
+      },
+      onRemoved: (p0) {
+        final ListModel model = ListModel.fromMap(p0);
+        final int index =
+            _adminLists.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _adminLists.removeAt(index);
         }
         onData();
       },
@@ -239,17 +280,17 @@ class ListRepo {
       );
       if (id != null) {
         await ItemRepo().moveItemsToUser(fromList: listId, forList: id);
-        _lists.insert(
-          0,
-          ListModel(
-            id: id,
-            createdBy: UserRepo().currentUser.uid,
-            title: movedList.title,
-            sharedUsers: [UserRepo().currentUser.uid],
-            createdAt: DateTime.now(),
-            isCompleted: false,
-          ),
-        );
+        // _lists.insert(
+        //   0,
+        //   ListModel(
+        //     id: id,
+        //     createdBy: UserRepo().currentUser.uid,
+        //     title: movedList.title,
+        //     sharedUsers: [UserRepo().currentUser.uid],
+        //     createdAt: DateTime.now(),
+        //     isCompleted: false,
+        //   ),
+        // );
       }
     } catch (e) {
       throw throwAppException(e: e);
@@ -267,6 +308,26 @@ class ListRepo {
             docId: listId,
             data: {"isCompleted": true});
       }
+    }
+  }
+
+  /// Return List
+  Future<ListModel?> fetchList({required String listId}) async {
+    try {
+      final data = await FirestoreService().fetch(refs: [
+        FirePathReference(
+            type: FIREReferenceType.collection,
+            path: FIREBASE_COLLECTION_LISTS),
+        FirePathReference(type: FIREReferenceType.doc, path: listId)
+      ]);
+
+      if (data != null) {
+        return ListModel.fromMap(data);
+      }
+
+      return null;
+    } catch (e) {
+      throw throwAppException(e: e);
     }
   }
 }

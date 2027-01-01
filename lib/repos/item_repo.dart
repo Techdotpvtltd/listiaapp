@@ -14,9 +14,9 @@ import '../models/item_bought_model.dart';
 import '../models/item_complete_model.dart';
 import '../models/item_model.dart';
 import '../models/user_model.dart';
+import '../services/web_services/firestore_services.dart';
+import '../services/web_services/query_model.dart';
 import '../utils/constants/firebase_collections.dart';
-import '../web_services/firestore_services.dart';
-import '../web_services/query_model.dart';
 import 'list_repo.dart';
 import 'user_repo.dart';
 import 'validations/data_validations.dart';
@@ -206,7 +206,7 @@ class ItemRepo {
   }) async {
     try {
       await DataValidation.addItem(
-          title: itemName, category: category, unit: unit, amount: amount);
+          title: itemName, category: category, unit: unit);
       final UserModel currentUser = UserRepo().currentUser;
       final ItemModel uploadingModel = ItemModel(
         id: "",
@@ -246,7 +246,7 @@ class ItemRepo {
   }) async {
     try {
       await DataValidation.addItem(
-          title: itemName, category: category, unit: unit, amount: amount);
+          title: itemName, category: category, unit: unit);
       await FirestoreService().updateWithDocId(
           path: FIREBASE_COLLECTION_ITEMS,
           data: {
@@ -293,7 +293,7 @@ class ItemRepo {
   Future<void> deleteItem({required String itemId}) async {
     try {
       await FirestoreService()
-          .delete(collection: FIREBASE_COLLECTION_ITEMS, docId: itemId);
+          .deleteOld(collection: FIREBASE_COLLECTION_ITEMS, docId: itemId);
       _items.removeWhere(
           (element) => element.id.toLowerCase() == itemId.toLowerCase());
     } catch (e) {
@@ -310,15 +310,11 @@ class ItemRepo {
     await FirestoreService().fetchWithListener(
       collection: FIREBASE_COLLECTION_ITEMS,
       onError: (e) => throwAppException(e: e),
-      onData: (data) {
-        final ItemModel model = ItemModel.fromMap(data);
-
+      onAdded: (p0) {
+        final ItemModel model = ItemModel.fromMap(p0);
         final int index =
             _items.indexWhere((element) => element.id == model.id);
-        if (index > -1) {
-          // If Item Already existed
-          _items[index] = model;
-        } else {
+        if (index < 0) {
           _items.add(model);
         }
         _items.sort((a, b) {
@@ -327,14 +323,35 @@ class ItemRepo {
         });
         onGetData();
       },
+      onUpdated: (p0) {
+        final ItemModel model = ItemModel.fromMap(p0);
+        final int index =
+            _items.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _items[index] = model;
+        }
+
+        onGetData();
+      },
+      onRemoved: (p0) {
+        final ItemModel model = ItemModel.fromMap(p0);
+        final int index =
+            _items.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _items.removeAt(index);
+        }
+
+        onGetData();
+      },
       onAllDataGet: onGetAll,
       onCompleted: (listener) {},
       queries: [
-        QueryModel(
-          field: "listId",
-          value: ListRepo().lists.map((e) => e.id).toList(),
-          type: QueryType.whereIn,
-        ),
+        if (ListRepo().lists.isNotEmpty)
+          QueryModel(
+            field: "listId",
+            value: ListRepo().lists.map((e) => e.id).toList(),
+            type: QueryType.whereIn,
+          ),
         QueryModel(field: "createdAt", value: false, type: QueryType.orderBy),
       ],
     );
@@ -364,14 +381,11 @@ class ItemRepo {
     await FirestoreService().fetchWithListener(
       collection: FIREBASE_COLLECTION_ITEMS_ADMIN,
       onError: (e) => throwAppException(e: e),
-      onData: (data) {
-        final ItemModel model = ItemModel.fromMap(data);
+      onAdded: (p0) {
+        final ItemModel model = ItemModel.fromMap(p0);
         final int index =
             _items.indexWhere((element) => element.id == model.id);
-        if (index > -1) {
-          // If Item Already existed
-          _items[index] = model;
-        } else {
+        if (index < 0) {
           _items.add(model);
         }
         _items.sort((a, b) {
@@ -380,14 +394,35 @@ class ItemRepo {
         });
         onGetData();
       },
+      onUpdated: (p0) {
+        final ItemModel model = ItemModel.fromMap(p0);
+        final int index =
+            _items.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _items[index] = model;
+        }
+
+        onGetData();
+      },
+      onRemoved: (p0) {
+        final ItemModel model = ItemModel.fromMap(p0);
+        final int index =
+            _items.indexWhere((element) => element.id == model.id);
+        if (index > -1) {
+          _items.removeAt(index);
+        }
+
+        onGetData();
+      },
       onAllDataGet: onGetAll,
       onCompleted: (listener) {},
       queries: [
-        QueryModel(
-          field: "listId",
-          value: ListRepo().adminLists.map((e) => e.id).toList(),
-          type: QueryType.whereIn,
-        ),
+        if (ListRepo().adminLists.isNotEmpty)
+          QueryModel(
+            field: "listId",
+            value: ListRepo().adminLists.map((e) => e.id).toList(),
+            type: QueryType.whereIn,
+          ),
         QueryModel(field: "createdAt", value: false, type: QueryType.orderBy),
       ],
     );

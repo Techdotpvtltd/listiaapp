@@ -1,21 +1,17 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:listi_shop/repos/subscription_repo.dart';
 import 'package:listi_shop/utils/extensions/string_extension.dart';
 
-import '../../exceptions/exception_parsing.dart';
-
-import '../../web_services/firestore_services.dart';
 import '../../exceptions/data_exceptions.dart';
+import '../../exceptions/exception_parsing.dart';
 import '../exceptions/auth_exceptions.dart';
-import '../managers/app_manager.dart';
 import '../models/user_model.dart';
+import '../services/web_services/firestore_services.dart';
+import '../services/web_services/query_model.dart';
+import '../services/web_services/storage_services.dart';
 import '../utils/constants/firebase_collections.dart';
-import '../web_services/query_model.dart';
-import '../web_services/storage_services.dart';
 import 'validations/data_validations.dart';
 
 class UserRepo {
@@ -164,41 +160,6 @@ class UserRepo {
     } catch (e) {
       debugPrint(e.toString());
       throw DataExceptionUnknown(message: e.toString());
-    }
-  }
-
-  Future<void> sendInvite(
-      {required String listId, required List<String> invitedUserIds}) async {
-    try {
-      if (!AppManager().isActiveSubscription) {
-        throw DataExceptionSubscriptionRequired(
-            message:
-                "You donn't have limit to share list with others in free plan. Please update your plan to share list with other users.");
-      }
-      final currentSub = SubscriptionRepo().lastSubscription;
-
-      if (currentSub != null) {
-        if (currentSub.title.toLowerCase() == "house" &&
-            invitedUserIds.length > 5) {
-          throw DataExceptionSubscriptionRequired(
-              message:
-                  "You have completed your share limit in this mode. Please update your plan to share list with more users.");
-        }
-
-        if (currentSub.title.toLowerCase() == "business" &&
-            invitedUserIds.length > 20) {
-          throw DataExceptionSubscriptionRequired(
-              message:
-                  "You have completed your share limit in this mode. Please update your plan to share list with more users.");
-        }
-      }
-      await FirestoreService().updateWithDocId(
-        path: FIREBASE_COLLECTION_LISTS,
-        docId: listId,
-        data: {'sharedUsers': FieldValue.arrayUnion(invitedUserIds)},
-      );
-    } catch (e) {
-      throw throwAppException(e: e);
     }
   }
 

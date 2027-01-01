@@ -5,11 +5,15 @@
 // Date:        03-04-24 19:11:54 -- Wednesday
 // Description:
 
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:listi_shop/blocs/drawer_cubit/drawer_cubit.dart';
+import 'package:listi_shop/screens/components/avatar_widget.dart';
+import 'package:listi_shop/screens/components/custom_ink_well.dart';
 import 'package:listi_shop/screens/components/round_button.dart';
 import 'package:listi_shop/screens/main/components/item_list.dart';
 import 'package:listi_shop/screens/main/list_item_detail_screen.dart';
@@ -33,6 +37,7 @@ import '../../models/list_model.dart';
 import '../../repos/item_repo.dart';
 import '../../repos/list_repo.dart';
 import '../../repos/user_repo.dart';
+import '../../services/notifications/notification_manager.dart';
 import '../../utils/dialogs/dialogs.dart';
 import '../../utils/dialogs/loaders.dart';
 import 'create_list_screen.dart';
@@ -81,6 +86,23 @@ class _HomeScreenState extends State<HomeScreen> {
     bloc.add(SubscriptionEventGetLast());
   }
 
+  void _handleNotifications() async {
+    try {
+      await Future.wait([
+        notificationManager.ensureInitialized(), //Initialize Push Notification
+      ]);
+
+      /// This will load [NotificationScreen] when a app open through a notification
+      notificationManager.onClick(
+        (remote) {
+          NavigationService.go(const NotificationScreen());
+        },
+      );
+    } catch (e) {
+      log(e.toString());
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -88,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
     triggerAdminFetchListEvent(context.read<ListBloc>());
     triggerGetLastSubscriptionEvent(context.read<SubscriptionBloc>());
     triggerSubscriptionListenerEvent(context.read<SubscriptionBloc>());
+    _handleNotifications();
   }
 
   @override
@@ -132,11 +155,11 @@ class _HomeScreenState extends State<HomeScreen> {
           });
 
           if (state is ListStateFetched) {
-            triggerFetchItemEvent(context.read<ItemBloc>());
-            triggerFetchCategoriesEvent(context.read<CategoryBloc>());
             setState(() {
               lists = List.from(ListRepo().lists);
             });
+            triggerFetchItemEvent(context.read<ItemBloc>());
+            triggerFetchCategoriesEvent(context.read<CategoryBloc>());
           }
 
           if (state is ListStateAdminFetched) {
@@ -203,16 +226,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     /// Profile Button
                     Row(
                       children: [
-                        RoundButton(
-                          onTap: () {
-                            context.read<DrawerCubit>().openDrawer();
-                          },
-                          icon: const Icon(
-                            Icons.person,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ),
+                        UserRepo().currentUser.avatar != ""
+                            ? CustomInkWell(
+                                onTap: () {
+                                  context.read<DrawerCubit>().openDrawer();
+                                },
+                                child: AvatarWidget(
+                                  width: 44,
+                                  height: 44,
+                                  avatarUrl: UserRepo().currentUser.avatar,
+                                ),
+                              )
+                            : RoundButton(
+                                onTap: () {
+                                  context.read<DrawerCubit>().openDrawer();
+                                },
+                                icon: const Icon(
+                                  Icons.person,
+                                  color: Colors.white,
+                                  size: 28,
+                                ),
+                              ),
                         gapW12,
 
                         /// Text Widgets
@@ -247,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   : false;
                             }, builder: (context, _) {
                               return Text(
-                                "Product in ${lists.length} lists",
+                                "Products in ${lists.length} lists",
                                 style: GoogleFonts.plusJakartaSans(
                                   color: const Color(0xFFD3D3D3),
                                   fontSize: 10,
@@ -278,30 +312,35 @@ class _HomeScreenState extends State<HomeScreen> {
               ? const Center(
                   child: CircularProgressIndicator(),
                 )
-              : ItemList(
-                  key: GlobalKey(),
-                  onItemTap: (index, isAdminList) {
-                    NavigationService.go(
-                      ListItemDetailScreen(
-                        list: isAdminList ? adminLists[index] : lists[index],
-                        onAddListPressed: (list) {
-                          triggerMoveToUserEvent(
-                              context.read<ListBloc>(), list.id);
-                        },
-                        onDeleteListPressed: (list) {
-                          final List<String> itemIds =
-                              ItemRepo().getItemsIdBy(listId: list.id);
-                          context.read<ListBloc>().add(
-                                ListEventDelete(
-                                    listId: list.id, itemsIds: itemIds),
-                              );
-                        },
-                      ),
-                    );
-                  },
-                  lists: lists,
-                  adminLists: adminLists,
-                ),
+              : lists.isEmpty && adminLists.isEmpty
+                  ? const Center(
+                      child: Text("Oops! we can't find any shopping lists"),
+                    )
+                  : ItemList(
+                      key: GlobalKey(),
+                      onItemTap: (index, isAdminList) {
+                        NavigationService.go(
+                          ListItemDetailScreen(
+                            list:
+                                isAdminList ? adminLists[index] : lists[index],
+                            onAddListPressed: (list) {
+                              triggerMoveToUserEvent(
+                                  context.read<ListBloc>(), list.id);
+                            },
+                            onDeleteListPressed: (list) {
+                              final List<String> itemIds =
+                                  ItemRepo().getItemsIdBy(listId: list.id);
+                              context.read<ListBloc>().add(
+                                    ListEventDelete(
+                                        listId: list.id, itemsIds: itemIds),
+                                  );
+                            },
+                          ),
+                        );
+                      },
+                      lists: lists,
+                      adminLists: adminLists,
+                    ),
         ),
       ),
     );

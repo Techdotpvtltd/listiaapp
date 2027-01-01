@@ -14,6 +14,7 @@ import 'package:listi_shop/screens/components/custom_title_textfiled.dart';
 import 'package:listi_shop/screens/components/paddings.dart';
 import 'package:listi_shop/utils/constants/app_theme.dart';
 import 'package:listi_shop/utils/constants/constants.dart';
+import 'package:listi_shop/utils/dialogs/snack_bar.dart';
 
 import '../../blocs/category/category_bloc.dart';
 import '../../blocs/category/category_event.dart';
@@ -26,12 +27,11 @@ import '../../models/item_model.dart';
 import '../../repos/category_repo.dart';
 import '../../utils/dialogs/dialogs.dart';
 import '../components/custom_dropdown.dart';
-import '../components/custom_snack_bar.dart';
 
 class AddItemScreen extends StatefulWidget {
-  const AddItemScreen({super.key, required this.listId, this.item});
   final String listId;
   final ItemModel? item;
+  const AddItemScreen({super.key, required this.listId, this.item});
   @override
   State<AddItemScreen> createState() => _AddItemScreenState();
 }
@@ -49,63 +49,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
   TextEditingController quantityController = TextEditingController();
   TextEditingController amountController = TextEditingController();
   List<String> categoryNames = [];
-
-  void triggerAddItemEvent(ItemBloc bloc) {
-    setState(() {
-      errorCode = null;
-    });
-
-    bloc.add(
-      ItemEventAddNew(
-        itemName: nameController.text,
-        listId: widget.listId,
-        category: selectedCategoryId ?? "",
-        quantity: int.tryParse(quantityController.text),
-        unit: selectedUnit,
-        amount: amountController.text,
-      ),
-    );
-  }
-
-  void triggerAddCategoryEvent(CategoryBloc bloc, String categoryName) {
-    bloc.add(CategoryEventAdd(category: categoryName));
-  }
-
-  void triggerUpdateItemEvent(ItemBloc bloc, {required String itemId}) {
-    setState(() {
-      errorCode = null;
-    });
-
-    bloc.add(
-      ItemEventUpdate(
-        itemName: nameController.text,
-        itemId: itemId,
-        category: selectedCategoryId ?? "",
-        quantity: int.tryParse(quantityController.text),
-        unit: selectedUnit,
-        amount: amountController.text,
-      ),
-    );
-  }
-
-  void updateCatoriesName() {
-    categoryNames.clear();
-    categoryNames = categories.map((e) => e.item).toList();
-    categoryNames.insert(0, "Add New");
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    updateCatoriesName();
-    quantityController.text = item?.quantity.toString() ?? "";
-    if (item != null) {
-      nameController.text = item?.itemName ?? "";
-      selectedCategoryId = item?.category;
-      selectedUnit = item?.unit;
-      amountController.text = item?.amount ?? "";
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +112,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               }
 
               if (state is ItemStateAdded) {
-                CustomSnackBar().success("Item Added");
+                CustomSnack.success("Success", "Item added to list");
                 nameController.clear();
                 amountController.clear();
                 quantityController.text = "1";
@@ -180,7 +123,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               }
 
               if (state is ItemStateUpdated) {
-                CustomSnackBar().success("Item Updated");
+                CustomSnack.success("Success", "Item updated");
               }
             }
           },
@@ -221,7 +164,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               ),
               gapH2,
               Text(
-                "Please fill the information to add new item in the list.",
+                "Please fill in the information to add new items to the list.",
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.w400,
                   fontSize: 9,
@@ -251,25 +194,25 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     .getCategoryFrom(categoryId: selectedCategoryId ?? "")
                     ?.item,
                 items: categoryNames,
-                onSelectedItem: (category) {
-                  if (category != "") {
-                    if (category.toLowerCase() == "add new") {
-                      CustomDialogs().showTextField(
-                        title: "Add Category",
-                        tfHint: "Enter Category Name:",
-                        buttonTitle: "Save",
-                        onDone: (value) {
-                          triggerAddCategoryEvent(
-                              context.read<CategoryBloc>(), value);
-                        },
-                      );
-                      return;
-                    }
+                onSelectedItem: (menu) {
+                  if (menu.toLowerCase() == "add new") {
+                    debugPrint("trigger");
+                    CustomDialogs().showTextField(
+                      title: "Add Category",
+                      tfHint: "Enter Category Name:",
+                      buttonTitle: "Save",
+                      onDone: (value) {
+                        triggerAddCategoryEvent(
+                            context.read<CategoryBloc>(), value);
+                      },
+                    );
+                    return;
+                  }
+                  if (menu != "") {
                     setState(() {
                       selectedCategoryId = categories
                           .firstWhere((element) =>
-                              element.item.toLowerCase() ==
-                              category.toLowerCase())
+                              element.item.toLowerCase() == menu.toLowerCase())
                           .id;
                     });
                   }
@@ -298,7 +241,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       isFirstCapitalizeLetter: true,
                       fieldId: 4,
                       keyboardType: TextInputType.number,
-                      hintText: "Serving",
+                      hintText: "Optional",
                       titleText: "Serving",
                     ),
                   ),
@@ -311,9 +254,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       items: const [
                         "g",
                         "kg",
-                        "Litres",
-                        "Mili litres",
-                        "Ounces"
+                        "mg",
+                        "ml",
+                        "l",
+                        "cl",
+                        "oz",
                       ],
                       onSelectedItem: (unit) {
                         setState(() {
@@ -329,5 +274,62 @@ class _AddItemScreenState extends State<AddItemScreen> {
         ),
       ),
     );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    updateCatoriesName();
+    quantityController.text = item?.quantity.toString() ?? "";
+    if (item != null) {
+      nameController.text = item?.itemName ?? "";
+      selectedCategoryId = item?.category;
+      selectedUnit = item?.unit;
+      amountController.text = item?.amount ?? "";
+    }
+  }
+
+  void triggerAddCategoryEvent(CategoryBloc bloc, String categoryName) {
+    bloc.add(CategoryEventAdd(category: categoryName));
+  }
+
+  void triggerAddItemEvent(ItemBloc bloc) {
+    setState(() {
+      errorCode = null;
+    });
+
+    bloc.add(
+      ItemEventAddNew(
+        itemName: nameController.text,
+        listId: widget.listId,
+        category: selectedCategoryId ?? "",
+        quantity: int.tryParse(quantityController.text),
+        unit: selectedUnit,
+        amount: amountController.text,
+      ),
+    );
+  }
+
+  void triggerUpdateItemEvent(ItemBloc bloc, {required String itemId}) {
+    setState(() {
+      errorCode = null;
+    });
+
+    bloc.add(
+      ItemEventUpdate(
+        itemName: nameController.text,
+        itemId: itemId,
+        category: selectedCategoryId ?? "",
+        quantity: int.tryParse(quantityController.text),
+        unit: selectedUnit,
+        amount: amountController.text,
+      ),
+    );
+  }
+
+  void updateCatoriesName() {
+    categoryNames.clear();
+    categoryNames = categories.map((e) => e.item).toList();
+    categoryNames.insert(0, "Add New");
   }
 }

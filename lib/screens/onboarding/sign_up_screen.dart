@@ -20,6 +20,7 @@ import 'package:listi_shop/utils/constants/app_assets.dart';
 import 'package:listi_shop/utils/constants/app_theme.dart';
 import 'package:listi_shop/utils/constants/constants.dart';
 import 'package:listi_shop/utils/extensions/navigation_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../blocs/auth/auth_event.dart';
 import '../../utils/dialogs/dialogs.dart';
@@ -175,26 +176,49 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w700,
                           fontSize: 11,
-                          color: const Color(0xFF414141).withOpacity(0.67),
+                          color:
+                              const Color(0xFF414141).withValues(alpha: 0.67),
                         ),
                         TextSpan(
-                          text: "I agree to Terms ",
+                          text: "I agree to ",
                           children: [
                             TextSpan(
-                              text: "and",
-                              style: GoogleFonts.plusJakartaSans(
-                                fontWeight: FontWeight.w400,
-                                fontSize: 11,
-                                color: AppTheme.titleColor1.withOpacity(0.67),
+                              text: "Terms and Conditions",
+                              recognizer: TapGestureRecognizer()
+                                ..onTap = () {
+                                  launchUrl(Uri.parse(
+                                      "https://pro-akbar.github.io/fitness-terms-page/listi-terms.html"));
+                                },
+                              style: const TextStyle(
+                                color: AppTheme.primaryColor1,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                                decorationColor: AppTheme.primaryColor1,
                               ),
                             ),
                             TextSpan(
-                              text: " condition & privacy.",
+                              text: " & ",
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w400,
+                                fontSize: 11,
+                                color: AppTheme.titleColor1
+                                    .withValues(alpha: 0.67),
+                              ),
+                            ),
+                            TextSpan(
+                              text: "Privacy Policy",
                               recognizer: TapGestureRecognizer()
                                 ..onTap = () {
-                                  NavigationService.offAll(const LoginScreen());
+                                  launchUrl(Uri.parse(
+                                      "https://pro-akbar.github.io/fitness-terms-page/listi-privacy.html"));
                                 },
-                            )
+                              style: const TextStyle(
+                                color: AppTheme.primaryColor1,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                                decorationColor: AppTheme.primaryColor1,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -205,6 +229,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   /// Sign up button
                   CustomButton(
                     title: "Sign Up",
+                    height: 52,
+                    textSize: 20,
                     isLoading: isLoading,
                     onPressed: () {
                       triggerSignupEvent(context.read<AuthBloc>());
@@ -216,7 +242,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
-                      color: AppTheme.titleColor1.withOpacity(0.67),
+                      color: AppTheme.titleColor1.withValues(alpha: 0.67),
                     ),
 
                     /// Already have Account Widgets

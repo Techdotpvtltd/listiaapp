@@ -5,6 +5,8 @@
 // Date:        30-04-24 15:11:39 -- Tuesday
 // Description:
 
+import 'package:listi_shop/models/request.dart';
+
 import '../../exceptions/app_exceptions.dart';
 import '../../models/user_model.dart';
 
@@ -46,7 +48,8 @@ class ShareUserStateInviteFailure extends ShareUserState {
 }
 
 class ShareUserStateInvited extends ShareUserState {
-  ShareUserStateInvited();
+  final List<RequestModel> requests;
+  ShareUserStateInvited(this.requests);
 }
 
 // ===========================Find Invited Users================================
@@ -55,3 +58,45 @@ class ShareUserStateFoundInvitedUsers extends ShareUserState {
 
   ShareUserStateFoundInvitedUsers({required this.users});
 }
+
+// ===========================Fetching Pendings================================
+class ShareUserStateFetchedPendingRequests extends ShareUserState {
+  final List<RequestModel> requests;
+
+  ShareUserStateFetchedPendingRequests({
+    required this.requests,
+  });
+}
+
+class ShareUserStateRemovedRequest extends ShareUserState {
+  final String requestId;
+
+  ShareUserStateRemovedRequest({required this.requestId});
+}
+
+// ===========================Accept or Reject================================
+
+class ShareUserStateAccepting extends ShareUserState {
+  ShareUserStateAccepting({super.isLoading = true});
+}
+
+class ShareUserStateAcceptFailure extends ShareUserState {
+  final AppException exception;
+
+  ShareUserStateAcceptFailure({required this.exception});
+}
+
+class ShareUserStateAccepted extends ShareUserState {}
+
+// ===========================Remove================================
+class ShareUserStateRemoving extends ShareUserState {
+  ShareUserStateRemoving({super.isLoading = true});
+}
+
+class ShareUserStateRemoveFailure extends ShareUserState {
+  final AppException exception;
+
+  ShareUserStateRemoveFailure({required this.exception});
+}
+
+class ShareUserStateRemoved extends ShareUserState {}

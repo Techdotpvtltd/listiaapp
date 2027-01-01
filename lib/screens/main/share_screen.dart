@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:listi_shop/models/request.dart';
 import 'package:listi_shop/screens/components/avatar_widget.dart';
 import 'package:listi_shop/screens/components/custom_button.dart';
 import 'package:listi_shop/screens/components/custom_ink_well.dart';
@@ -29,8 +30,9 @@ import '../../utils/dialogs/dialogs.dart';
 import '../../utils/extensions/navigation_service.dart';
 
 class ShareScreen extends StatefulWidget {
-  const ShareScreen({super.key, required this.list});
+  const ShareScreen({super.key, required this.list, required this.requests});
   final ListModel list;
+  final List<RequestModel> requests;
   @override
   State<ShareScreen> createState() => _ShareScreenState();
 }
@@ -38,9 +40,11 @@ class ShareScreen extends StatefulWidget {
 class _ShareScreenState extends State<ShareScreen> {
   List<int> selectedIndex = [];
   List<UserModel> users = [];
-  late List<String> invitedUsers = widget.list.sharedUsers;
+  late List<UserInfoModel> inviteUsers = [];
   bool isSearchingUsers = false;
   bool isInvitingUsers = false;
+  bool didMadeSearch = false;
+  late final List<String> alreadyInvitedUsers = widget.list.sharedUserIds;
 
   final TextEditingController searchController = TextEditingController();
 
@@ -53,7 +57,16 @@ class _ShareScreenState extends State<ShareScreen> {
 
   void triggerInviteEvent(ShareUserBloc bloc) {
     bloc.add(SharedUserEventSendInvite(
-        listId: widget.list.id, sharedUserIds: invitedUsers));
+      list: widget.list,
+      sharedUserIds: inviteUsers,
+    ));
+  }
+
+  @override
+  void initState() {
+    alreadyInvitedUsers
+        .addAll(widget.requests.map((e) => e.sharedTo.uid).toList());
+    super.initState();
   }
 
   @override
@@ -65,6 +78,7 @@ class _ShareScreenState extends State<ShareScreen> {
             state is ShareUserStateSearched) {
           setState(() {
             isSearchingUsers = state.isLoading;
+            didMadeSearch = true;
           });
 
           if (state is ShareUserStateSearched) {
@@ -82,7 +96,9 @@ class _ShareScreenState extends State<ShareScreen> {
           });
 
           if (state is ShareUserStateInvited) {
-            CustomDialogs().successBox(message: "Invitaions sent.");
+            CustomDialogs().successBox(message: "Invitations sent.");
+            inviteUsers.clear();
+            setState(() {});
           }
 
           if (state is ShareUserStateInviteFailure) {
@@ -106,6 +122,7 @@ class _ShareScreenState extends State<ShareScreen> {
           child: CustomButton(
             isLoading: isInvitingUsers,
             title: "Invite Now",
+            isEnabled: inviteUsers.isNotEmpty,
             onPressed: () {
               triggerInviteEvent(context.read<ShareUserBloc>());
             },
@@ -130,34 +147,53 @@ class _ShareScreenState extends State<ShareScreen> {
               ),
               Expanded(
                 child: users.isEmpty
-                    ? Text(
-                        "Sorry, we're unable to locate any user.",
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                    ? Center(
+                        child: Text(
+                          didMadeSearch
+                              ? "Sorry, we're unable to locate any user."
+                              : "Please type user name, email or phone in search box.",
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.only(top: 22, bottom: 100),
                         itemCount: users.length,
                         itemBuilder: (context, index) {
-                          final bool isSelected =
-                              invitedUsers.contains(users[index].uid);
+                          final bool isSelected = inviteUsers.indexWhere(
+                                  (e) => e.uid == users[index].uid) >
+                              -1;
+
                           final UserModel user = users[index];
+                          final bool isAlreadyInvited =
+                              alreadyInvitedUsers.contains(users[index].uid);
 
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             child: CustomInkWell(
                               onTap: () {
+                                if (isAlreadyInvited) return;
+
                                 setState(() {
                                   if (isSelected) {
                                     setState(() {
-                                      invitedUsers
-                                          .removeWhere((id) => user.uid == id);
+                                      inviteUsers.removeWhere(
+                                        (e) => user.uid == e.uid,
+                                      );
                                     });
                                   } else {
                                     setState(() {
-                                      invitedUsers.add(user.uid);
+                                      inviteUsers.add(
+                                        UserInfoModel(
+                                            uid: user.uid,
+                                            name: user.name,
+                                            email: user.email,
+                                            avatar: user.avatar,
+                                            phoneNumber: user.phoneNumber),
+                                      );
                                     });
                                   }
                                 });
@@ -176,7 +212,9 @@ class _ShareScreenState extends State<ShareScreen> {
                                             .toString(),
                                         width: 38,
                                         height: 38,
-                                        backgroundColor: AppTheme.primaryColor2,
+                                        backgroundColor: isAlreadyInvited
+                                            ? Colors.grey[500]
+                                            : AppTheme.primaryColor2,
                                       ),
                                       // Name Widget
                                       gapW10,
@@ -187,7 +225,9 @@ class _ShareScreenState extends State<ShareScreen> {
                                           Text(
                                             user.name,
                                             style: GoogleFonts.plusJakartaSans(
-                                              color: AppTheme.titleColor1,
+                                              color: isAlreadyInvited
+                                                  ? Colors.grey[500]
+                                                  : AppTheme.titleColor1,
                                               fontSize: 14,
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -198,7 +238,9 @@ class _ShareScreenState extends State<ShareScreen> {
                                                 ? user.email
                                                 : user.phoneNumber,
                                             style: GoogleFonts.plusJakartaSans(
-                                              color: AppTheme.titleColor1,
+                                              color: isAlreadyInvited
+                                                  ? Colors.grey[500]
+                                                  : AppTheme.titleColor1,
                                               fontSize: 10,
                                               fontWeight: FontWeight.w500,
                                             ),
